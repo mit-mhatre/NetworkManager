@@ -5,6 +5,7 @@ mans = [
   ['NetworkManager-dispatcher', '8'],
   ['NetworkManager-wait-online.service', '8'],
   ['NetworkManager.conf', '5'],
+  ['nm-device-states', '7'],
   ['nm-online', '1'],
   ['nmcli-examples', '7'],
   ['nmcli', '1'],

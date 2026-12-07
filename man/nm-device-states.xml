@@ -1,0 +1,393 @@
+<?xml version='1.0'?>
+<?xml-stylesheet type="text/xsl" href="http://docbook.sourceforge.net/release/xsl/current/xhtml/docbook.xsl"?>
+<!DOCTYPE refentry PUBLIC "-//OASIS//DTD DocBook XML V4.5//EN"
+"http://www.oasis-open.org/docbook/xml/4.5/docbookx.dtd" [
+<!ENTITY % entities SYSTEM "common.ent" >
+%entities;
+]>
+
+<!--
+  SPDX-License-Identifier: GFDL-1.1-no-invariants-or-later
+
+  nm-device-states(7) manual page
+
+  Copyright 2026 Red Hat, Inc.
+-->
+
+<refentry id="nm-device-states">
+
+  <refentryinfo>
+    <title>nm-device-states</title>
+    <author>NetworkManager developers</author>
+  </refentryinfo>
+
+  <refmeta>
+    <refentrytitle>nm-device-states</refentrytitle>
+    <manvolnum>7</manvolnum>
+    <refmiscinfo class="source">NetworkManager</refmiscinfo>
+    <refmiscinfo class="manual">Miscellaneous Information Manual</refmiscinfo>
+    <refmiscinfo class="version">&NM_VERSION;</refmiscinfo>
+  </refmeta>
+
+  <refnamediv>
+    <refname>nm-device-states</refname>
+    <refpurpose>NetworkManager device state descriptions</refpurpose>
+  </refnamediv>
+
+  <refsect1>
+    <title>Description</title>
+    <para>
+      NetworkManager manages network devices through a well-defined state machine.
+      Each network device transitions through various states as NetworkManager
+      brings the network interface up or down. Understanding these states is
+      essential for monitoring network connectivity and diagnosing connection
+      issues.
+    </para>
+    <para>
+      Device states are exposed via the D-Bus interface and can be monitored
+      using tools like <command>nmcli</command> or by watching D-Bus signals.
+      Each state transition may also include a reason code that provides
+      additional context about why the state changed.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Device States</title>
+    <para>
+      The following states represent the lifecycle of a network device as managed
+      by NetworkManager. States are ordered by their numeric values, which generally
+      (but not always) indicate progression through an activation sequence.
+    </para>
+
+    <variablelist>
+      <varlistentry>
+        <term><constant>UNKNOWN</constant> (0)</term>
+        <listitem>
+          <para>
+            The device's state is unknown. This indicates a daemon error that makes
+            it unable to reasonably assess the state. This state should rarely be
+            encountered in normal operation.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>UNMANAGED</constant> (10)</term>
+        <listitem>
+          <para>
+            The device is recognized by NetworkManager but is not managed by it.
+            Devices can be unmanaged for several reasons: they may be explicitly
+            configured as unmanaged in NetworkManager.conf, set as unmanaged via
+            udev rules, or marked as unmanaged by user request. The device's
+            configuration is not controlled by NetworkManager in this state.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>UNAVAILABLE</constant> (20)</term>
+        <listitem>
+          <para>
+            The device is managed by NetworkManager but is not available for use.
+            Common reasons include: wireless radio switched off, missing firmware,
+            no Ethernet carrier detected, missing supplicant or modem manager,
+            or the device being in a state that prevents network connectivity.
+            The device must transition out of this state before it can be activated.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>DISCONNECTED</constant> (30)</term>
+        <listitem>
+          <para>
+            The device can be activated but is currently idle and not connected to
+            a network. This is the normal resting state for a managed device that
+            is available but not in use. NetworkManager may automatically activate
+            a suitable connection when in this state, depending on the device and
+            connection configuration.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>PREPARE</constant> (40)</term>
+        <listitem>
+          <para>
+            The device is preparing the connection to the network. This may include
+            operations such as changing the MAC address, setting physical link
+            properties, ensuring the device is ready, and performing any other
+            required preparation before attempting to connect to the requested
+            network.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>CONFIG</constant> (50)</term>
+        <listitem>
+          <para>
+            The device is connecting to the requested network. This may include
+            technology-specific operations such as associating with a Wi-Fi access
+            point, dialing a modem, connecting to a remote Bluetooth device,
+            establishing VPN tunnels, or other layer 2 connection procedures.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>NEED_AUTH</constant> (60)</term>
+        <listitem>
+          <para>
+            The device requires more information to continue connecting to the
+            requested network. This includes secrets such as Wi-Fi passphrases,
+            802.1X credentials, login passwords, PIN codes, or other authentication
+            credentials. NetworkManager will request these secrets from configured
+            secret agents.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>IP_CONFIG</constant> (70)</term>
+        <listitem>
+          <para>
+            The device is requesting IPv4 and/or IPv6 addresses and routing
+            information from the network. This typically involves DHCP negotiation,
+            IPv6 autoconfiguration (SLAAC), static IP address assignment, or other
+            IP configuration methods. The device is connected at the link layer
+            but does not yet have a valid IP configuration.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>IP_CHECK</constant> (80)</term>
+        <listitem>
+          <para>
+            The device is checking whether further action is required for the
+            requested network connection. This may include checking whether only
+            local network access is available, performing connectivity checks to
+            determine Internet access, detecting captive portals, checking for
+            duplicate IP addresses, or performing other validation procedures.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>SECONDARIES</constant> (90)</term>
+        <listitem>
+          <para>
+            The device is waiting for secondary connections (such as VPN
+            connections) that must be activated before the device itself can be
+            considered fully activated. If a connection specifies secondary
+            connections as dependencies, the device will remain in this state
+            until those connections are established.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>ACTIVATED</constant> (100)</term>
+        <listitem>
+          <para>
+            The device has a network connection, either local or global. This is
+            the normal operational state for a successfully connected device. The
+            device has a valid IP configuration and is ready to pass network
+            traffic. Applications can use this connection for network communication.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>DEACTIVATING</constant> (110)</term>
+        <listitem>
+          <para>
+            A disconnection from the current network connection was requested, and
+            the device is cleaning up resources used for that connection. The
+            network connection may still be valid during this state as NetworkManager
+            tears down the connection gracefully. This state is transitional and
+            leads to either DISCONNECTED or FAILED.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><constant>FAILED</constant> (120)</term>
+        <listitem>
+          <para>
+            The device failed to connect to the requested network and is cleaning
+            up the connection request. This state indicates that an activation
+            attempt was unsuccessful. The device will typically transition back
+            to DISCONNECTED after cleanup is complete. The state reason provides
+            details about the specific failure.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Typical State Transitions</title>
+    <refsect2>
+      <title>Successful Activation</title>
+      <para>
+        When activating a network connection successfully, a device typically
+        transitions through the following states:
+      </para>
+      <orderedlist>
+        <listitem><para><constant>DISCONNECTED</constant> → Initial idle state</para></listitem>
+        <listitem><para><constant>PREPARE</constant> → Preparing hardware and link layer</para></listitem>
+        <listitem><para><constant>CONFIG</constant> → Establishing link layer connection</para></listitem>
+        <listitem><para><constant>IP_CONFIG</constant> → Obtaining IP address configuration</para></listitem>
+        <listitem><para><constant>IP_CHECK</constant> → Verifying connectivity</para></listitem>
+        <listitem><para><constant>ACTIVATED</constant> → Connection fully established</para></listitem>
+      </orderedlist>
+      <para>
+        Note that <constant>NEED_AUTH</constant> may occur between <constant>CONFIG</constant>
+        and <constant>IP_CONFIG</constant> if credentials are required.
+        <constant>SECONDARIES</constant> may occur between <constant>IP_CHECK</constant>
+        and <constant>ACTIVATED</constant> if secondary connections are configured.
+      </para>
+    </refsect2>
+
+    <refsect2>
+      <title>Deactivation</title>
+      <para>
+        When deactivating a network connection, the typical state transitions are:
+      </para>
+      <orderedlist>
+        <listitem><para><constant>ACTIVATED</constant> → Currently connected</para></listitem>
+        <listitem><para><constant>DEACTIVATING</constant> → Tearing down connection</para></listitem>
+        <listitem><para><constant>DISCONNECTED</constant> → Idle, ready for new activation</para></listitem>
+      </orderedlist>
+    </refsect2>
+
+    <refsect2>
+      <title>Activation Failure</title>
+      <para>
+        When an activation attempt fails, the device transitions to <constant>FAILED</constant>
+        from whatever state the failure occurred in, then typically returns to
+        <constant>DISCONNECTED</constant>:
+      </para>
+      <orderedlist>
+        <listitem><para>(Any activation state) → Failure occurs</para></listitem>
+        <listitem><para><constant>FAILED</constant> → Cleaning up failed attempt</para></listitem>
+        <listitem><para><constant>DISCONNECTED</constant> → Ready for retry or new connection</para></listitem>
+      </orderedlist>
+    </refsect2>
+  </refsect1>
+
+  <refsect1>
+    <title>State Reasons</title>
+    <para>
+      Each state transition includes a reason code that provides context about
+      why the state changed. Common state reasons include:
+    </para>
+    <variablelist>
+      <varlistentry>
+        <term><constant>NONE</constant></term>
+        <listitem><para>No specific reason given (normal state progression)</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>USER_REQUESTED</constant></term>
+        <listitem><para>Device disconnected by user or client request</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>CARRIER</constant></term>
+        <listitem><para>Carrier or link state changed</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>NO_SECRETS</constant></term>
+        <listitem><para>Required credentials were not provided</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>DHCP_FAILED</constant></term>
+        <listitem><para>DHCP client failed to obtain an address</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>SSID_NOT_FOUND</constant></term>
+        <listitem><para>The requested Wi-Fi network was not found</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>SUPPLICANT_TIMEOUT</constant></term>
+        <listitem><para>802.1x authentication took too long</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>IP_CONFIG_UNAVAILABLE</constant></term>
+        <listitem><para>IP configuration could not be reserved</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>IP_ADDRESS_DUPLICATE</constant></term>
+        <listitem><para>A duplicate IP address was detected</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>FIRMWARE_MISSING</constant></term>
+        <listitem><para>Required firmware for the device is missing</para></listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>CONNECTION_REMOVED</constant></term>
+        <listitem><para>The active connection was removed</para></listitem>
+      </varlistentry>
+    </variablelist>
+    <para>
+      Many more state reasons exist for specific device types and failure
+      scenarios. See the <filename>nm-dbus-interface.h</filename> header file
+      for a complete enumeration of all state reasons.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Monitoring Device States</title>
+    <para>
+      Device states can be monitored using several methods:
+    </para>
+
+    <refsect2>
+      <title>Using nmcli</title>
+      <para>
+        The <command>nmcli</command> command provides easy access to device states:
+      </para>
+      <screen>
+# Show all devices and their states
+nmcli device status
+
+# Monitor state changes in real-time
+nmcli device monitor
+
+# Wait for a device to reach a specific state
+nmcli device monitor &lt;device&gt;
+      </screen>
+    </refsect2>
+
+    <refsect2>
+      <title>Using D-Bus</title>
+      <para>
+        Device state changes are signaled via D-Bus on the
+        <constant>org.freedesktop.NetworkManager.Device</constant> interface.
+        The <constant>StateChanged</constant> signal includes the new state,
+        old state, and reason code. Applications can monitor these signals
+        to track network device state changes.
+      </para>
+    </refsect2>
+  </refsect1>
+
+  <refsect1>
+    <title>See Also</title>
+    <para>
+      <citerefentry>
+        <refentrytitle>NetworkManager</refentrytitle>
+        <manvolnum>8</manvolnum>
+      </citerefentry>,
+      <citerefentry>
+        <refentrytitle>nmcli</refentrytitle>
+        <manvolnum>1</manvolnum>
+      </citerefentry>,
+      <citerefentry>
+        <refentrytitle>NetworkManager.conf</refentrytitle>
+        <manvolnum>5</manvolnum>
+      </citerefentry>
+    </para>
+  </refsect1>
+
+</refentry>
